@@ -1,0 +1,13 @@
+# Colours of the Streamlit widgets (the plots and the page style are in style.py)
+[theme]
+base = "dark"
+primaryColor = "#f2c14e"
+backgroundColor = "#0a0e17"
+secondaryBackgroundColor = "#151c2c"
+textColor = "#ebe7df"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
