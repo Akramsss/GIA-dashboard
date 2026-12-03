@@ -1,0 +1,17 @@
+feature,f1_macro_drop,f1_macro_drop_std
+bp_rp,0.37638,0.00171
+parallax,0.23964,0.00306
+abbe_mag_g_fov,0.12306,0.00167
+std_dev_mag_g_fov,0.10415,0.00125
+phot_g_mean_mag,0.09168,0.00057
+skewness_mag_g_fov,0.08215,0.00062
+range_mag_g_fov,0.05926,0.00062
+b,0.04766,0.00079
+ruwe,0.02892,0.00141
+iqr_mag_g_fov,0.0098,0.0004
+std_dev_mag_rp,0.00634,0.00043
+kurtosis_mag_g_fov,0.00262,0.00033
+mad_mag_g_fov,0.00233,0.00026
+range_mag_bp,0.00215,0.0002
+std_dev_mag_bp,0.00215,0.00024
+range_mag_rp,0.00144,0.00011

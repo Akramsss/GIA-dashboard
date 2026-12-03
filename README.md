@@ -28,6 +28,7 @@ all the data is in `data/`.
 | Page | What it shows | Why it is tailored to this dataset |
 |---|---|---|
 | **Overview** | Key numbers, the 4 steps from the Gaia archive to the training set, stars per class (log scale), one card per class | Shows the strong imbalance (largest class ≈ 140 × the smallest) and explains each class in plain words |
+| **The 16 features** | The 3 rules used to choose the columns, one card per feature (meaning + why it helps + importance rank), permutation importance of the final model, 16 vs 22 vs 36 columns, per-class F1 without parallax and RUWE, the removed columns and why | Justifies the feature selection with the project's own results (step 7 and the training runs) |
 | **Sky map** | Every star at its place on the sky (Mollweide projection, galactic or equatorial), one map per class, density map; distance from the Milky Way plane per class | Stars are "geographical" data: the classes live in different places (YSO in the plane, AGN away from it, Magellanic Clouds full of pulsating stars) |
 | **Colour–magnitude** | The Hertzsprung–Russell diagram: colour vs absolute brightness (from the parallax), with a parallax-precision filter and highlighted classes | The classic plot of astronomy: each class occupies its own region (main sequence, red giants, horizontal branch) |
 | **Variability** | Amplitude vs brightness, amplitude vs colour, light-curve shape (skewness vs Abbe), blue vs red amplitude, on log scales | The light-curve features are the core of the classification; log scales make amplitudes from 0.001 to 5 mag readable |
@@ -43,7 +44,7 @@ double-click on the plot to zoom out.
 ## Files
 
 ```
-dashboard/
+GIA-dashboard/
 ├── app.py                        the dashboard (all the pages)
 ├── style.py                      colours, fonts and plot style
 ├── .streamlit/config.toml        colours of the Streamlit widgets
@@ -53,7 +54,11 @@ dashboard/
     ├── star_positions.parquet    ra, dec, l, parallax_over_error of the same stars
     ├── summary_classes.csv       stars per class (full dataset)
     ├── summary_scores.csv        stars per class and confidence bin of 0.01 (full dataset)
-    └── summary_missing.csv       % of empty cells per class and feature (full dataset)
+    ├── summary_missing.csv       % of empty cells per class and feature (full dataset)
+    ├── feature_sets.csv          macro F1 with 16 / 22 / 36 columns (data preparation, step 7)
+    ├── feature_importance.csv    permutation importance of the final model
+    ├── no_parallax_test.csv      F1 per class with and without parallax / ruwe
+    └── no_parallax_summary.csv   macro F1 of these two runs
 ```
 
 ## Data source

@@ -1,0 +1,4 @@
+feature_set,n_features,macro_f1
+recommended (16),16,0.9876
+recommended + risky (22),22,0.9907
+all features (36),36,0.9907

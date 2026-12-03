@@ -1,6 +1,5 @@
 # Gaia DR3 variable stars - exploration dashboard (deliverable 2)
-# Run:   python -m streamlit run app.py          (from this folder, after: pip install -r requirements.txt)
-# Data:  only the small files in data/, made by step1_make_sample.py and step2_download_positions.py
+# Run:   python -m streamlit run app.py          (from this folder, after: pip install -r requirements.txt
 import inspect
 from pathlib import Path
 
@@ -108,6 +107,49 @@ CLASS_INFO = {
     "UNKNOWN": ("All other Gaia classes",
                 "The rare Gaia classes merged together (white dwarfs, cataclysmic variables, microlensing, ...)."),
 }
+
+
+# why each feature was kept (page "The 16 features", from gaia_project/FEATURES.md)
+FEATURE_WHY = {
+    "bp_rp": "The most useful single number: LPV are very red, YSO red, RR Lyrae and δ Scuti blue-white, "
+             "UNKNOWN (white dwarfs, ...) very blue.",
+    "phot_g_mean_mag": "Faint stars have noisier light curves: the same amplitude does not mean the same thing at "
+                       "G = 12 and at G = 20.",
+    "range_mag_g_fov": "Size of the variation: LPV change by several magnitudes, δ Scuti by a few hundredths.",
+    "std_dev_mag_g_fov": "Same idea as the range, but one extreme measurement does not change it much.",
+    "mad_mag_g_fov": "Robust version: not fooled by a few bad measurements.",
+    "iqr_mag_g_fov": "Robust version: only looks at the middle half of the measurements.",
+    "range_mag_bp": "Pulsating stars change temperature, so they vary more in blue than in red ...",
+    "range_mag_rp": "... while an eclipse dims blue and red light by about the same amount.",
+    "std_dev_mag_bp": "Typical blue variation, less sensitive to one extreme point than the range.",
+    "std_dev_mag_rp": "Typical red variation, less sensitive to one extreme point than the range.",
+    "skewness_mag_g_fov": "Eclipses (short dips) give a positive value, RR Lyrae (short bright peaks) a negative one.",
+    "kurtosis_mag_g_fov": "Rare sharp events (eclipses, flares) give a high value, smooth pulsations a low one.",
+    "abbe_mag_g_fov": "Slow changes (LPV, AGN) give a value near 0; fast stars look random at Gaia's sampling (near 1).",
+    "parallax": "AGN are galaxies, so far away that their parallax is about 0. Nearby Sun-like stars have a large one.",
+    "ruwe": "A poor position fit often means an unresolved double star: useful for ECL, ELL and RS.",
+    "b": "Young stars (YSO, Cepheids) stay close to the Galactic plane; AGN are seen far from it.",
+}
+
+# the 20 downloaded columns that were not kept (step 8 of the data preparation)
+REMOVED = [
+    ("num_selected_g_fov / _bp / _rp", "Number of measurements: depends on how Gaia scanned the sky, not on the star."),
+    ("time_duration_g_fov / _bp / _rp", "Time between the first and last measurement: almost the same for every star, "
+                                        "set by Gaia's scanning."),
+    ("mean_mag_g_fov / _bp / _rp", "Same information as phot_g_mean_mag and bp_rp (correlation 0.98 to 1.00)."),
+    ("parallax_over_error", "Quality of the parallax measurement, not a property of the star."),
+    ("mad_mag_bp / _rp, iqr_mag_bp / _rp", "Same information as std_dev_mag_bp and std_dev_mag_rp."),
+    ("skewness, kurtosis, abbe in BP and RP", "Same shape information as in G, but noisier: the blue and red "
+                                              "signals are fainter."),
+]
+# information that is never given to the model
+NEVER_USED = [
+    ("source_id", "Only an identifier: it says nothing about the star."),
+    ("best_class_score", "Gaia's confidence in its own label. Used only to choose confident stars, never as an input: "
+                         "it would leak the answer."),
+    ("periods (vari_cepheid, vari_rrlyrae, vari_eclipsing_binary, ...)", "These tables exist only for one class each: "
+     "having a row in vari_cepheid already says 'Cepheid'."),
+]
 
 
 # ======================================================================================================
@@ -357,6 +399,16 @@ def load_summaries():
     return out
 
 
+@st.cache_data
+def load_feature_results():
+    """Results copied from the project by step3_copy_feature_results.py (None if a file is missing)."""
+    out = {}
+    for name in ("feature_sets", "feature_importance", "no_parallax_test", "no_parallax_summary"):
+        file = DATA_DIR / f"{name}.csv"
+        out[name] = pd.read_csv(file) if file.exists() else None
+    return out
+
+
 # ======================================================================================================
 # Pages
 # ======================================================================================================
@@ -428,6 +480,163 @@ def page_overview():
                   f'<span class="code">{k}</span><span class="count">{n}</span></div>'
                   f'<div class="name">{name}</div><div class="desc">{desc}</div></div>')
     html(f'<div class="cards">{cards}</div>')
+
+
+def page_features():
+    header("Why these columns", "The 16 features",
+           "The three Gaia tables give 36 usable numbers for each star. We kept 16 of them, following three simple "
+           "rules, and checked the choice twice: with a quick model before training, and by removing columns from "
+           "the final model. This page shows the rules, every feature, and the evidence.")
+    res = load_feature_results()
+    sets, imp, nop, nop_sum = (res["feature_sets"], res["feature_importance"],
+                               res["no_parallax_test"], res["no_parallax_summary"])
+
+    tiles = [("36 → 16", "candidate columns → kept")]
+    if sets is not None:
+        f16 = sets.loc[sets["n_features"] == 16, "macro_f1"].iloc[0]
+        tiles.append((f"−{sets['macro_f1'].max() - f16:.3f}", "macro F1 lost with 20 fewer columns"))
+    if imp is not None:
+        top = imp.sort_values("f1_macro_drop", ascending=False)["feature"].iloc[0]
+        tiles.append((FEATURES[top]["short"], "most important feature of the final model"))
+    if nop_sum is not None:
+        a, b = nop_sum["f1_macro"].iloc[0], nop_sum["f1_macro"].iloc[1]
+        tiles.append((f"{a:.3f} → {b:.3f}", "macro F1 without parallax and RUWE"))
+    html('<div class="kpis">' + "".join(f'<div class="kpi"><div class="v">{v}</div><div class="l">{t}</div></div>'
+                                        for v, t in tiles) + '</div>')
+
+    section("Three rules")
+    html('<div class="steps">'
+         '<div class="step"><div class="n">RULE 1 · EVERY CLASS</div><div class="t">It exists for every star</div>'
+         '<div class="d">The column must exist whatever the class. Periods come from class-specific tables '
+         '(vari_cepheid, vari_rrlyrae, ...): their mere presence would give the answer away.</div></div>'
+         '<div class="step"><div class="n">RULE 2 · THE STAR, NOT GAIA</div><div class="t">It describes the star</div>'
+         '<div class="d">Not how Gaia observed it. The number of measurements and the time span depend on how Gaia '
+         'scanned the sky, so the model could learn the survey instead of the stars.</div></div>'
+         '<div class="step"><div class="n">RULE 3 · NO REPEATS</div><div class="t">It says something new</div>'
+         '<div class="d">When two columns carry the same information (correlation ≈ 1), only the clearest is kept: '
+         'mean_mag_g_fov and phot_g_mean_mag have a correlation of 1.00.</div></div>'
+         '</div>')
+
+    section("The 16 features, family by family",
+            "What each one measures, and why it helps to recognise the classes. The rank is its importance in the "
+            "final model (1 = most important).")
+    rank = {} if imp is None else {f: i + 1 for i, f in
+                                   enumerate(imp.sort_values("f1_macro_drop", ascending=False)["feature"])}
+    for group, colour in style.GROUP_COLORS.items():
+        feats = [f for f in MODEL_FEATURES if FEATURES[f]["group"] == group]
+        html(f'<div class="fgroup"><span class="bar" style="background:{colour}"></span>{group} · {len(feats)}</div>')
+        cards = ""
+        for f in feats:
+            unit = FEATURES[f]["unit"] or "no unit"
+            r = f"rank {rank[f]} / 16" if f in rank else ""
+            cards += (f'<div class="card"><div class="top"><span class="dot" style="background:{colour}"></span>'
+                      f'<span class="code">{f}</span><span class="count">{r}</span></div>'
+                      f'<div class="name">{FEATURES[f]["label"]}</div>'
+                      f'<div class="desc">{FEATURES[f]["text"]} <span style="color:#6f7789">[{unit}]</span></div>'
+                      f'<div class="why"><b>why</b>{FEATURE_WHY[f]}</div></div>')
+        html(f'<div class="cards">{cards}</div>')
+
+    if imp is not None:
+        section("What the final model relies on",
+                "Permutation importance: how much the macro F1 of the final model drops on the validation stars when "
+                "one feature is shuffled (its link with the class is destroyed). Bigger drop = the model needs it more.")
+        d = imp.sort_values("f1_macro_drop")
+        fig = go.Figure(go.Bar(
+            x=d["f1_macro_drop"], y=[FEATURES[f]["label"] for f in d["feature"]], orientation="h", showlegend=False,
+            marker=dict(color=[style.GROUP_COLORS[FEATURES[f]["group"]] for f in d["feature"]]),
+            error_x=dict(type="data", array=d["f1_macro_drop_std"], color=rgba(TEXT, 0.5), thickness=1, width=3),
+            text=[f"{v:.3f}" for v in d["f1_macro_drop"]], textposition="outside",
+            textfont=dict(family="IBM Plex Mono", size=11, color=MUTED),
+            hovertemplate="%{y}: macro F1 drops by %{x:.3f}<extra></extra>"))
+        for g, c in style.GROUP_COLORS.items():     # legend: one entry per family
+            fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=g,
+                                     marker=dict(symbol="square", size=10, color=c)))
+        fig.update_layout(height=580, bargap=0.3, legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0))
+        fig.update_xaxes(title="drop of macro F1 when the feature is shuffled",
+                         range=[0, d["f1_macro_drop"].max() * 1.18])
+        fig.update_yaxes(showline=False, ticks="", ticksuffix="  ")
+        show(fig, key="feat_imp")
+        note("Colour (BP − RP) and distance (parallax) come first, then the shape of the light curve (Abbe, skewness) "
+             "and the size of the variation. The amplitude features look weak one by one because they repeat each "
+             "other: when one is shuffled, its 'twins' still carry the same information (see the correlation heatmap "
+             "on the Data quality page).")
+
+    if sets is not None:
+        section("16 columns instead of 36",
+                "Quick test before training (step 7 of the data preparation): the same model trained with three "
+                "sets of columns on a sample of 228,019 stars.")
+        left, right = st.columns([1.5, 1], vertical_alignment="center")
+        d = sets.iloc[::-1]
+        lo = d["macro_f1"].min() - 0.004
+        fig = go.Figure()
+        for _, row in d.iterrows():
+            colour = GOLD if row["n_features"] == 16 else MUTED
+            fig.add_trace(go.Scatter(x=[lo, row["macro_f1"]], y=[row["feature_set"]] * 2, mode="lines",
+                                     line=dict(color=rgba(colour, 0.5), width=2), hoverinfo="skip", showlegend=False))
+        fig.add_trace(go.Scatter(
+            x=d["macro_f1"], y=d["feature_set"], mode="markers+text", showlegend=False,
+            marker=dict(size=15, color=[GOLD if n == 16 else MUTED for n in d["n_features"]]),
+            text=[f"{v:.4f}" for v in d["macro_f1"]], textposition="middle right",
+            textfont=dict(family="IBM Plex Mono", size=12, color=TEXT),
+            hovertemplate="%{y}: macro F1 %{x:.4f}<extra></extra>"))
+        fig.update_layout(height=300)
+        fig.update_xaxes(title="macro F1 (axis zoomed in)", range=[lo, d["macro_f1"].max() + 0.003])
+        fig.update_yaxes(showline=False, ticks="", ticksuffix="  ")
+        with left:
+            show(fig, key="feat_sets")
+        with right:
+            note("Keeping all 36 columns gains only <b>0.003</b> of macro F1. The 6 extra 'risky' columns (number of "
+                 "measurements and time span) break rule 2: they describe Gaia's scanning, not the star. With 16 "
+                 "columns the model is simpler, faster to train and easier to explain, for almost the same score.")
+
+    if nop is not None:
+        section("Proof: what happens without parallax and RUWE",
+                "Same model, same stars, trained again without these 2 columns (14 features). Each line goes from the "
+                "F1 without them (grey) to the F1 with all 16 (colour).")
+        d = nop.assign(drop=nop["f1_16_features"] - nop["f1_without_parallax_ruwe"]).sort_values("drop")
+        xs, ys = [], []
+        for _, row in d.iterrows():
+            xs += [row["f1_without_parallax_ruwe"], row["f1_16_features"], None]
+            ys += [row["class_name"]] * 2 + [None]
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=rgba(TEXT, 0.25), width=2),
+                                 hoverinfo="skip", showlegend=False))
+        fig.add_trace(go.Scatter(x=d["f1_without_parallax_ruwe"], y=d["class_name"], mode="markers",
+                                 name="without parallax and RUWE", marker=dict(size=11, color=MUTED),
+                                 hovertemplate="%{y}: F1 %{x:.3f} without<extra></extra>"))
+        fig.add_trace(go.Scatter(x=d["f1_16_features"], y=d["class_name"], mode="markers", name="all 16 features",
+                                 marker=dict(size=11, color=[CLASS_COLORS.get(c, GOLD) for c in d["class_name"]]),
+                                 hovertemplate="%{y}: F1 %{x:.3f} with all 16<extra></extra>"))
+        worst = d.iloc[-1]
+        fig.add_annotation(x=worst["f1_without_parallax_ruwe"], y=worst["class_name"], ax=60, ay=28,
+                           text=f"{worst['class_name']}: {worst['f1_16_features']:.2f} → "
+                                f"{worst['f1_without_parallax_ruwe']:.2f}",
+                           showarrow=True, arrowhead=0, arrowcolor=rgba(TEXT, 0.6), bgcolor="rgba(10,14,23,0.85)",
+                           font=dict(family="IBM Plex Mono", size=12, color=TEXT))
+        fig.update_layout(height=520, legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0))
+        fig.update_xaxes(title="F1 score of the class (validation stars)",
+                         range=[d["f1_without_parallax_ruwe"].min() - 0.04, 1.01])
+        fig.update_yaxes(showline=False, ticks="", ticksuffix="  ")
+        show(fig, key="feat_noplx")
+        text = ""
+        if nop_sum is not None:
+            text = (f"Macro F1 falls from <b>{nop_sum['f1_macro'].iloc[0]:.3f}</b> to "
+                    f"<b>{nop_sum['f1_macro'].iloc[1]:.3f}</b>. ")
+        text += f"<b>{worst['class_name']}</b> suffers the most"
+        if worst["class_name"] == "YSO":
+            text += (": without a distance, a young red star cannot be told apart from a red giant or a Sun-like "
+                     "star (in that run, about 4,000 LPV and 1,000 SOLAR_LIKE stars were predicted as YSO)")
+        note(text + ". Parallax and RUWE stay in the 16 features.")
+
+    section("Left out on purpose",
+            "20 columns were downloaded but not kept, and three kinds of information are never given to the model.")
+    left, right = st.columns(2, gap="large")
+    with left:
+        rows = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in REMOVED)
+        html(f'<table class="ftable"><tr><th>Removed column</th><th>Reason</th></tr>{rows}</table>')
+    with right:
+        rows = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in NEVER_USED)
+        html(f'<table class="ftable"><tr><th>Never an input</th><th>Reason</th></tr>{rows}</table>')
 
 
 def page_sky():
@@ -995,6 +1204,7 @@ SUM = load_summaries()
 
 nav = st.navigation([
     st.Page(page_overview, title="Overview", icon=":material/auto_awesome:", url_path="overview", default=True),
+    st.Page(page_features, title="The 16 features", icon=":material/tune:", url_path="features"),
     st.Page(page_sky, title="Sky map", icon=":material/public:", url_path="sky"),
     st.Page(page_hr, title="Colour–magnitude", icon=":material/scatter_plot:", url_path="hr-diagram"),
     st.Page(page_variability, title="Variability", icon=":material/ssid_chart:", url_path="variability"),

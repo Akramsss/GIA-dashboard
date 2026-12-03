@@ -28,6 +28,15 @@ CLASS_COLORS = {
     "UNKNOWN": "#7d8597",
 }
 
+# one colour per family of features (page "The 16 features")
+GROUP_COLORS = {
+    "Photometry": "#f2c14e",
+    "Amplitude in G": "#ff8fab",
+    "Amplitude in BP / RP": "#d77fe6",
+    "Light-curve shape": "#2ec4b6",
+    "Astrometry": "#4c7cf0",
+}
+
 DIVERGING = [[0.0, "#2f5fd0"], [0.5, "#161c2c"], [1.0, "#d9922e"]]                       # below / above average
 SEQUENTIAL = [[0.0, "#1b1030"], [0.3, "#5c2a6b"], [0.6, "#d1495b"], [0.85, GOLD], [1.0, "#fff6d5"]]
 GHOST = [[0.0, "rgba(235,231,223,0.04)"], [1.0, "rgba(235,231,223,0.55)"]]               # grey background density
@@ -117,6 +126,22 @@ h1, h2, h3 { font-family: 'Fraunces', Georgia, serif !important; font-weight: 50
 .card .count { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: #8d95a7; }
 .card .name { font-family: 'Fraunces', Georgia, serif; font-size: 1.06rem; color: #f4f1ea; margin: 0.45rem 0 0.2rem 0; }
 .card .desc { color: #9aa1b2; font-size: 0.86rem; line-height: 1.5; }
+
+/* feature cards and tables (page "The 16 features") */
+.fgroup { display: flex; align-items: center; gap: 0.6rem; margin: 1.6rem 0 0.2rem 0;
+          font-family: 'IBM Plex Mono', monospace; font-size: 0.74rem; letter-spacing: 0.14em; text-transform: uppercase; color: #ebe7df; }
+.fgroup .bar { width: 22px; height: 3px; border-radius: 2px; }
+.card .why { color: #d4d7de; font-size: 0.85rem; line-height: 1.5; margin-top: 0.55rem; padding-top: 0.5rem;
+             border-top: 1px dashed rgba(235,231,223,0.1); }
+.card .why b { color: #f2c14e; font-weight: 500; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem;
+               letter-spacing: 0.1em; text-transform: uppercase; margin-right: 0.35rem; }
+.ftable { width: 100%; border-collapse: collapse; margin-top: 0.4rem; font-size: 0.9rem; }
+.ftable th { text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; letter-spacing: 0.12em;
+             text-transform: uppercase; color: #8d95a7; font-weight: 400; padding: 0.5rem 0.8rem 0.5rem 0;
+             border-bottom: 1px solid rgba(235,231,223,0.12); }
+.ftable td { padding: 0.65rem 0.8rem 0.65rem 0; border-bottom: 1px solid rgba(235,231,223,0.06); color: #b6bccb;
+             vertical-align: top; line-height: 1.5; }
+.ftable td:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; color: #ebe7df; width: 32%; }
 
 /* star card (inspector) */
 .starcard { background: rgba(17,23,37,0.8); border: 1px solid rgba(235,231,223,0.08); border-radius: 6px; padding: 1.1rem 1.25rem; }
