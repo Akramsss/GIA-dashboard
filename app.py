@@ -1,5 +1,6 @@
 # Gaia DR3 variable stars - exploration dashboard (deliverable 2)
-# Run:   python -m streamlit run app.py          (from this folder, after: pip install -r requirements.txt
+# Run:   python -m streamlit run app.py          (from this folder, after: pip install -r requirements.txt)
+# Data:  only the small files in data/, made by step1_make_sample.py and step2_download_positions.py
 import inspect
 from pathlib import Path
 
@@ -638,6 +639,38 @@ def page_features():
         rows = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in NEVER_USED)
         html(f'<table class="ftable"><tr><th>Never an input</th><th>Reason</th></tr>{rows}</table>')
 
+    section("Empty cells: why we do not fill them with the mean",
+            "Some stars have no value for some features. The usual quick fix is to put the average of the column "
+            "in the empty cell. We decided not to do it.")
+    missing = SUM["missing"]
+    gap = ""
+    if missing is not None:
+        m = missing.set_index("class_name")
+        if "parallax" in m.columns:
+            top = m["parallax"].sort_values(ascending=False)
+            gap = (f" For example parallax is empty for <b>{top.iloc[0]:.0f}%</b> of the {top.index[0]} stars, "
+                   f"{top.iloc[1]:.0f}% of {top.index[1]} and {top.iloc[2]:.0f}% of {top.index[2]}, "
+                   f"but {top.iloc[3]:.0f}% or less for the other classes.")
+    html('<div class="steps">'
+         '<div class="step"><div class="n">REASON 1 · EMPTY IS A CLUE</div><div class="t">The gap itself is information</div>'
+         '<div class="d">Values are not missing at random: they are missing much more in some classes.' + gap +
+         ' If we write the mean in the cell, this clue disappears.</div></div>'
+         '<div class="step"><div class="n">REASON 2 · A FAKE MEASUREMENT</div><div class="t">The mean describes no real star</div>'
+         '<div class="d">The mean parallax is a distance the star does not have, and the mean colour is a colour it '
+         'does not have. The mean is also pulled by the big classes (LPV, ECL), so a rare star would get a value '
+         'typical of another class.</div></div>'
+         '<div class="step"><div class="n">REASON 3 · THEY GO MISSING TOGETHER</div><div class="t">Many identical fake stars</div>'
+         '<div class="d">The 4 BP / RP amplitudes are empty together, and parallax and RUWE are empty together. '
+         'Filling them with the mean would create thousands of stars with exactly the same made-up values.</div></div>'
+         '</div>')
+    note("Deleting these stars is not a good idea either: we would lose most of the S class. "
+         "<b>So we keep the empty cells as they are, and we only train and test models that can handle empty "
+         "values by themselves</b>: HistGradientBoosting, XGBoost and Random Forest (scikit-learn 1.4 or newer). "
+         "At each split of a tree, these models learn on which side the stars with an empty value should go, so "
+         "\"no parallax\" becomes a piece of information the model can use. Models that need a complete table "
+         "(logistic regression, SVM, k-nearest neighbours, neural networks) are not used, because they would force "
+         "us to fill the cells first.")
+
 
 def page_sky():
     header("Where they are", "The variable sky",
@@ -1096,100 +1129,6 @@ def page_quality():
          "information.")
 
 
-def page_inspector():
-    header("One star at a time", "Star inspector",
-           "Pick a star and see whether it is a typical member of its class, feature by feature.")
-    present = present_classes(VIEW)
-    c1, c2, c3 = st.columns([1.1, 0.7, 1.4], vertical_alignment="bottom")
-    cls = c1.selectbox("Class", present, index=present.index("RR") if "RR" in present else 0,
-                       format_func=lambda c: f"{c} · {CLASS_INFO[c][0]}")
-    new = c2.button("Another random star", key="ins_new")
-    typed = c3.text_input("…or paste a source_id from the sample", key="ins_id", placeholder="e.g. 4295806720")
-
-    star = None
-    if typed.strip():
-        found = STARS[STARS["id"] == typed.strip()]
-        if found.empty:
-            st.warning("This source_id is not in the dashboard sample.")
-        else:
-            star = found.iloc[0]
-    if star is None:
-        if new or st.session_state.get("ins_cls") != cls or st.session_state.get("ins_star") not in set(STARS["id"]):
-            pool = VIEW[VIEW["cls"] == cls]
-            st.session_state["ins_star"] = pool.sample(1)["id"].iloc[0]
-            st.session_state["ins_cls"] = cls
-        star = STARS[STARS["id"] == st.session_state["ins_star"]].iloc[0]
-    k = star["cls"]
-
-    left, right = st.columns([1, 1.9])
-    with left:
-        pos = (f"l {star['l']:.2f}°, b {star['b']:.2f}°" if "l" in star and pd.notna(star.get("l"))
-               else f"b {star['b']:.2f}°")
-        simbad = f"https://simbad.cds.unistra.fr/simbad/sim-id?Ident=Gaia+DR3+{star['id']}"
-        items = [("confidence", f"{star['score']:.2f}"), ("G magnitude", fmt_value(star["phot_g_mean_mag"])),
-                 ("colour BP−RP", fmt_value(star["bp_rp"])), ("parallax", fmt_value(star["parallax"]) + " mas"),
-                 ("abs. magnitude", fmt_value(star["abs_g"])), ("position", pos)]
-        grid = "".join(f'<div><div class="k">{a}</div><div class="val">{b}</div></div>' for a, b in items)
-        html(f'<div class="starcard"><div class="k">Gaia DR3 source_id</div><div class="id">{star["id"]}</div>'
-             f'<span class="chip" style="background:{CLASS_COLORS[k]}">{k}</span>'
-             f'<span style="color:#b6bccb;font-size:.88rem">{CLASS_INFO[k][0]}</span>'
-             f'<div class="grid">{grid}</div>'
-             f'<div style="margin-top:.9rem"><a href="{simbad}" target="_blank">Look it up in SIMBAD ↗</a></div></div>')
-
-        # small colour-magnitude diagram with the star
-        base = VIEW.dropna(subset=["bp_rp", "abs_g"])
-        if pd.notna(star["abs_g"]) and pd.notna(star["bp_rp"]) and len(base) > 100:
-            xr, yr = value_range(base["bp_rp"], False), value_range(base["abs_g"], False)
-            h, xe, ye = np.histogram2d(base["bp_rp"], base["abs_g"], bins=[120, 120], range=[xr, yr])
-            fig = go.Figure(go.Heatmap(x=(xe[:-1] + xe[1:]) / 2, y=(ye[:-1] + ye[1:]) / 2,
-                                       z=np.where(h.T > 0, np.log10(np.maximum(h.T, 1)), np.nan),
-                                       colorscale=style.GHOST, showscale=False, hoverinfo="skip"))
-            fig.add_trace(go.Scatter(x=[star["bp_rp"]], y=[star["abs_g"]], mode="markers", hoverinfo="skip",
-                                     marker=dict(symbol="star", size=17, color=CLASS_COLORS[k],
-                                                 line=dict(color="#0a0e17", width=1))))
-            fig.update_layout(height=330, showlegend=False, title=dict(text="Colour–magnitude", font=dict(size=13)))
-            fig.update_xaxes(title="BP−RP", range=xr)
-            fig.update_yaxes(title="M_G", range=yr[::-1])
-            show(fig, key="ins_hr")
-        else:
-            st.caption("No colour–magnitude position for this star: its parallax is not positive (too far away "
-                       "or too uncertain to compute a distance).")
-
-    with right:
-        same = STARS[STARS["cls"] == k]
-        rows = []
-        for f in MODEL_FEATURES:
-            ref = same[f].dropna()
-            v = star[f]
-            pct = np.nan if pd.isna(v) or ref.empty else float((ref < v).mean() * 100)
-            rows.append((FEATURES[f]["label"], v, pct, ref.median() if not ref.empty else np.nan))
-        t = pd.DataFrame(rows, columns=["feature", "value", "pct", "median"])
-        fig = go.Figure()
-        fig.add_vrect(x0=25, x1=75, fillcolor=rgba(CLASS_COLORS[k], 0.08), line_width=0)
-        fig.add_vline(x=50, line=dict(color=rgba(CLASS_COLORS[k], 0.5), width=1, dash="dot"))
-        ok = t[t["pct"].notna()]
-        fig.add_trace(go.Scatter(
-            x=ok["pct"], y=ok["feature"], mode="markers",
-            marker=dict(symbol="diamond", size=13, color=GOLD, line=dict(color="#0a0e17", width=1)),
-            customdata=np.stack([ok["value"].map(fmt_value), ok["median"].map(fmt_value)], axis=-1),
-            hovertemplate="<b>%{y}</b><br>this star %{customdata[0]}<br>class median %{customdata[1]}"
-                          "<br>percentile %{x:.0f}<extra></extra>"))
-        empty = t[t["pct"].isna()]
-        if not empty.empty:
-            fig.add_trace(go.Scatter(x=[50] * len(empty), y=empty["feature"], mode="text", text=["no value"] * len(empty),
-                                     textfont=dict(family="IBM Plex Mono", size=10, color=MUTED), hoverinfo="skip"))
-        fig.update_layout(height=620, showlegend=False,
-                          title=dict(text=f"Where this star stands among the {len(same):,} {k} of the sample",
-                                     font=dict(size=13)))
-        fig.update_xaxes(range=[-3, 103], tickvals=[0, 25, 50, 75, 100], ticksuffix="%",
-                         title="percentile within its class (50% = typical, band = middle half of the class)")
-        fig.update_yaxes(categoryorder="array", categoryarray=t["feature"][::-1].tolist(), showline=False, ticks="")
-        show(fig, key="ins_pct")
-        note("A diamond inside the shaded band means the star is ordinary for its class on that feature. "
-             "A star with many diamonds at the edges (0% or 100%) is unusual: it may be a rare object, or a "
-             "misclassified one. Those are the stars a model will find hard.")
-
-
 # ======================================================================================================
 # App
 # ======================================================================================================
@@ -1211,7 +1150,6 @@ nav = st.navigation([
     st.Page(page_profiles, title="Class profiles", icon=":material/grid_on:", url_path="profiles"),
     st.Page(page_explorer, title="Explorer", icon=":material/explore:", url_path="explorer"),
     st.Page(page_quality, title="Data quality", icon=":material/rule:", url_path="quality"),
-    st.Page(page_inspector, title="Star inspector", icon=":material/search:", url_path="inspector"),
 ])
 
 with st.sidebar:

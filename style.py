@@ -143,16 +143,6 @@ h1, h2, h3 { font-family: 'Fraunces', Georgia, serif !important; font-weight: 50
              vertical-align: top; line-height: 1.5; }
 .ftable td:first-child { font-family: 'IBM Plex Mono', monospace; font-size: 0.82rem; color: #ebe7df; width: 32%; }
 
-/* star card (inspector) */
-.starcard { background: rgba(17,23,37,0.8); border: 1px solid rgba(235,231,223,0.08); border-radius: 6px; padding: 1.1rem 1.25rem; }
-.starcard .id { font-family: 'IBM Plex Mono', monospace; font-size: 0.95rem; color: #f4f1ea; }
-.starcard .chip { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; padding: 0.12rem 0.5rem;
-                  border-radius: 3px; color: #0a0e17; margin: 0.5rem 0.4rem 0.6rem 0; }
-.starcard .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.55rem 1.2rem; margin-top: 0.4rem; }
-.starcard .k { font-family: 'IBM Plex Mono', monospace; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: #8d95a7; }
-.starcard .val { font-family: 'IBM Plex Mono', monospace; font-size: 0.95rem; color: #ebe7df; }
-.starcard a { color: #f2c14e; text-decoration: none; font-size: 0.85rem; }
-
 .side-count { font-family: 'IBM Plex Mono', monospace; font-size: 0.78rem; color: #8d95a7; margin-top: 0.4rem; }
 .side-count b { color: #f2c14e; font-weight: 500; }
 .side-label { font-family: 'IBM Plex Mono', monospace; font-size: 0.7rem; letter-spacing: 0.16em;
