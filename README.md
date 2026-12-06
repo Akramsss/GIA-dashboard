@@ -1,3 +1,9 @@
+# Made by :
+- **Member:** Meki Gelashvili  **Group :** 03
+- **Member:** Akram Siad  ,    **Group :** 03
+
+
+
 # Gaia DR3 variable stars · exploration dashboard
 
 Deliverable 2 of the project: an interactive dashboard to explore the dataset of
@@ -10,6 +16,10 @@ It is fast and easy to share because it does not use the full dataset (about 10 
   individual stars;
 * **small summary tables computed on the full dataset** (stars per class, confidence scores,
   missing values), so that the counts and percentages are the real ones.
+
+## Easy use 
+We hosted it in the `streamlit.io` here is the link for it 
+- [Our Dashboard](https://gia-dashboard-meki-akram.streamlit.app)
 
 ## Run it (teacher)
 
