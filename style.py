@@ -100,6 +100,8 @@ h1, h2, h3 { font-family: 'Fraunces', Georgia, serif !important; font-weight: 50
 .note { border-left: 2px solid #f2c14e; padding: 0.15rem 0 0.15rem 1rem; margin: 0.6rem 0 1.2rem 0;
         color: #aeb5c3; font-size: 0.92rem; line-height: 1.6; max-width: 82ch; }
 .note b { color: #ebe7df; font-weight: 500; }
+.note a { color: #f2c14e; font-family: 'IBM Plex Mono', monospace; font-size: 0.85rem; text-decoration: none;
+          border-bottom: 1px solid rgba(242,193,78,0.35); white-space: nowrap; }
 
 /* key numbers */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px;

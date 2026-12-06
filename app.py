@@ -445,6 +445,10 @@ def page_overview():
          '<div class="step"><div class="n">04 · MODEL</div><div class="t">Boosted trees</div>'
          '<div class="d">60 / 20 / 20 split, only confident labels. Not shown here: this dashboard is about the data.</div></div>'
          '</div>')
+    sync_url = "https://gaia.ari.uni-heidelberg.de/tap/sync"
+    note("<b>Where the data comes from:</b> downloaded from the Gaia DR3 archive with the TAP API "
+         "(ADQL queries, sync endpoint, ARI Heidelberg mirror), in chunks of 100,000 stars:<br>"
+         f'<a href="{sync_url}" target="_blank">{sync_url}</a>')
 
     if classes is not None:
         section("A very unbalanced sky",
